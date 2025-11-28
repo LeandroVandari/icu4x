@@ -2,7 +2,7 @@
 // called LICENSE at the top level of the ICU4X source tree
 // (online at: https://github.com/unicode-org/icu4x/blob/main/LICENSE ).
 
-use icu_calendar::{types::RataDie, AsCalendar, Date, Iso, RangeError};
+use icu_calendar::{types::RataDie, AsCalendar, Calendar, Date, Iso, RangeError};
 
 use crate::zone::UtcOffset;
 
@@ -184,13 +184,53 @@ impl Time {
 /// A date and time for a given calendar.
 ///
 /// **The primary definition of this type is in the [`icu_time`](https://docs.rs/icu_time) crate. Other ICU4X crates re-export it for convenience.**
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, Eq, Clone, Copy)]
 #[allow(clippy::exhaustive_structs)] // this type is stable
 pub struct DateTime<A: AsCalendar> {
     /// The date
     pub date: Date<A>,
     /// The time
     pub time: Time,
+}
+
+impl<A, B, C> PartialEq<DateTime<B>> for DateTime<A>
+where
+    C: Calendar,
+    A: AsCalendar<Calendar = C>,
+    B: AsCalendar<Calendar = C>,
+{
+    fn eq(&self, other: &DateTime<B>) -> bool {
+        self.date.eq(&other.date) && self.time.eq(&other.time)
+    }
+}
+
+impl<A, B, C> PartialOrd<DateTime<B>> for DateTime<A>
+where
+    Date<A>: PartialOrd<Date<B>>,
+    C: Calendar,
+    A: AsCalendar<Calendar = C>,
+    B: AsCalendar<Calendar = C>,
+{
+    fn partial_cmp(&self, other: &DateTime<B>) -> Option<core::cmp::Ordering> {
+        Some(
+            self.date
+                .partial_cmp(&other.date)?
+                .then_with(|| self.time.cmp(&other.time)),
+        )
+    }
+}
+
+impl<C, A> Ord for DateTime<A>
+where
+    Date<A>: Ord,
+    C: Calendar,
+    A: AsCalendar<Calendar = C> + Eq,
+{
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.date
+            .cmp(&other.date)
+            .then_with(|| self.time.cmp(&other.time))
+    }
 }
 
 /// A date and time for a given calendar, local to a specified time zone.
